@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "ai.vinano/mcp",
+  "title": "ViNano",
+  "description": "Image generation, image editing and text/image-to-video with credit quotes and connection budgets.",
+  "version": "0.2.0",
+  "websiteUrl": "https://vinano.ai/mcp-server",
+  "icons": [
+    { "src": "https://vinano.ai/logo.png", "mimeType": "image/png", "sizes": ["512x512"] }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.vinano.ai/api/mcp"
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+# ~/.codex/config.toml — then run: codex mcp login vinano
+[mcp_servers.vinano]
+url = "https://mcp.vinano.ai/api/mcp"

@@ -1,0 +1,442 @@
+{
+    "name": "ViNano Images",
+    "version": "0.2.0",
+    "serverInfo": {
+        "name": "vinano-images",
+        "version": "0.2.0"
+    },
+    "resources": [],
+    "prompts": [],
+    "description": "Authenticated image generation, image editing and text/image-to-video generation with owned assets, confirmed credit accounting and connection budgets.",
+    "endpoint": "https://mcp.vinano.ai/api/mcp",
+    "transport": "streamable-http",
+    "protocol_versions": [
+        "2026-07-28",
+        "2025-11-25"
+    ],
+    "authentication": {
+        "required": true,
+        "schemes": [
+            "oauth2"
+        ],
+        "type": "oauth2",
+        "authorization_url": "https://mcp.vinano.ai/authorize",
+        "token_url": "https://mcp.vinano.ai/oauth/token",
+        "registration_url": "https://mcp.vinano.ai/oauth/register",
+        "scopes": [
+            "models:read",
+            "credits:read",
+            "assets:write",
+            "images:create",
+            "videos:create",
+            "tasks:read",
+            "offline_access"
+        ],
+        "pkce": "S256"
+    },
+    "tools": [
+        {
+            "name": "list_models",
+            "description": "List currently available image models and credit prices. Use list_video_models for video.",
+            "inputSchema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+            }
+        },
+        {
+            "name": "get_balance",
+            "description": "Read current available credits and connection spending policy. Daily budgets use UTC.",
+            "inputSchema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+            }
+        },
+        {
+            "name": "prepare_upload",
+            "description": "Create a single-use five-minute HTTP upload capability for a JPEG, PNG or WebP reference image, used by image edits and image-to-video. Upload binary bytes using PUT; base64 image data is never accepted in MCP tools.",
+            "inputSchema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                    "mime_type": {
+                        "type": "string",
+                        "enum": [
+                            "image/png",
+                            "image/jpeg",
+                            "image/webp"
+                        ]
+                    }
+                },
+                "required": [
+                    "mime_type"
+                ],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": false,
+                "destructiveHint": false,
+                "idempotentHint": false,
+                "openWorldHint": true
+            }
+        },
+        {
+            "name": "quote_image",
+            "description": "Validate exact image inputs and owned asset IDs, returning a short-lived credit quote. Does not generate an image or debit credits.",
+            "inputSchema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                    "input": {
+                        "type": "object",
+                        "properties": {
+                            "model": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                            },
+                            "prompt": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 10000
+                            },
+                            "size": {
+                                "type": "string",
+                                "enum": [
+                                    "1k",
+                                    "2k",
+                                    "4k"
+                                ]
+                            },
+                            "aspect_ratio": {
+                                "type": "string",
+                                "enum": [
+                                    "1:1",
+                                    "16:9",
+                                    "9:16",
+                                    "4:3",
+                                    "3:4",
+                                    "3:2",
+                                    "2:3"
+                                ]
+                            },
+                            "asset_ids": {
+                                "maxItems": 4,
+                                "type": "array",
+                                "items": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                }
+                            },
+                            "mode": {
+                                "type": "string",
+                                "enum": [
+                                    "txt2img",
+                                    "img2img"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "model",
+                            "prompt"
+                        ],
+                        "additionalProperties": false
+                    }
+                },
+                "required": [
+                    "input"
+                ],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+            }
+        },
+        {
+            "name": "generate_image",
+            "description": "Create one text-to-image task and debit the quoted credits. Required idempotency key prevents duplicate submissions. Poll an uncertain task; never replace it.",
+            "inputSchema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                    "quote_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "idempotency_key": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 128
+                    }
+                },
+                "required": [
+                    "quote_id",
+                    "idempotency_key"
+                ],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": false,
+                "destructiveHint": true,
+                "idempotentHint": true,
+                "openWorldHint": true
+            }
+        },
+        {
+            "name": "edit_image",
+            "description": "Create one image-edit task from owned uploaded assets and debit quoted credits. Required idempotency key prevents duplicates. Poll uncertain tasks.",
+            "inputSchema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                    "quote_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "idempotency_key": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 128
+                    }
+                },
+                "required": [
+                    "quote_id",
+                    "idempotency_key"
+                ],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": false,
+                "destructiveHint": true,
+                "idempotentHint": true,
+                "openWorldHint": true
+            }
+        },
+        {
+            "name": "list_video_models",
+            "description": "List currently available video models with their modes, durations, resolutions, aspect ratios, reference-image limits and credit prices.",
+            "inputSchema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+            }
+        },
+        {
+            "name": "quote_video",
+            "description": "Validate exact video inputs and owned reference asset IDs, returning a short-lived credit quote with the model's default duration and resolution filled in. Does not generate a video or debit credits.",
+            "inputSchema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                    "input": {
+                        "type": "object",
+                        "properties": {
+                            "model": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                            },
+                            "prompt": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 10000
+                            },
+                            "duration": {
+                                "anyOf": [
+                                    {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 60
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ]
+                            },
+                            "resolution": {
+                                "anyOf": [
+                                    {
+                                        "type": "string",
+                                        "enum": [
+                                            "480p",
+                                            "720p",
+                                            "720p-preview",
+                                            "768p",
+                                            "1080p",
+                                            "2k",
+                                            "4k"
+                                        ]
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ]
+                            },
+                            "aspect_ratio": {
+                                "type": "string",
+                                "enum": [
+                                    "16:9",
+                                    "9:16",
+                                    "1:1",
+                                    "4:3",
+                                    "3:4",
+                                    "3:2",
+                                    "2:3",
+                                    "21:9",
+                                    "9:21",
+                                    "Auto"
+                                ]
+                            },
+                            "asset_ids": {
+                                "maxItems": 9,
+                                "type": "array",
+                                "items": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                }
+                            },
+                            "mode": {
+                                "type": "string",
+                                "enum": [
+                                    "txt2video",
+                                    "img2video"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "model",
+                            "prompt"
+                        ],
+                        "additionalProperties": false
+                    }
+                },
+                "required": [
+                    "input"
+                ],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+            }
+        },
+        {
+            "name": "generate_video",
+            "description": "Create one text-to-video or image-to-video task from a video quote and debit the quoted credits; the mode follows whether the quote has reference asset_ids. Required idempotency key prevents duplicate submissions. Video tasks take minutes: poll get_task and never submit a replacement for an uncertain task.",
+            "inputSchema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                    "quote_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "idempotency_key": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 128
+                    }
+                },
+                "required": [
+                    "quote_id",
+                    "idempotency_key"
+                ],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": false,
+                "destructiveHint": true,
+                "idempotentHint": true,
+                "openWorldHint": true
+            }
+        },
+        {
+            "name": "get_task",
+            "description": "Read an owned image or video task, its result assets (videos are video/mp4) and actual charged/refunded credits; reconcile connection budgets from confirmed accounting.",
+            "inputSchema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                    "task_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                },
+                "required": [
+                    "task_id"
+                ],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+            }
+        },
+        {
+            "name": "get_asset",
+            "description": "Read one result asset from a task owned by this connection.",
+            "inputSchema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                    "task_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "asset_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                    }
+                },
+                "required": [
+                    "task_id",
+                    "asset_id"
+                ],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+            }
+        }
+    ]
+}

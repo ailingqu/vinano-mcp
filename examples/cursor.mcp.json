@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "vinano": {
+      "url": "https://mcp.vinano.ai/api/mcp"
+    }
+  }
+}
