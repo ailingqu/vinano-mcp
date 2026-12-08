@@ -4,7 +4,7 @@
 [![Transport](https://img.shields.io/badge/transport-Streamable%20HTTP-0a7ea4)](#connect)
 [![Auth](https://img.shields.io/badge/auth-OAuth%202.1%20%2B%20PKCE-2ea44f)](#authentication)
 
-**Remote MCP server for AI image generation, image editing and text/image-to-video**, hosted by [ViNano AI](https://vinano.ai). Let Claude, Cursor, VS Code, Codex or any MCP client create images and videos with the models available to your ViNano account (image models such as Nano Banana and GPT Image, video models such as Veo 3.1 and Seedance), with a credit quote before every paid action.
+**Remote MCP server for AI image generation, image editing, animated GIFs and video generation**, hosted by [ViNano AI](https://vinano.ai). Let Claude, Cursor, VS Code, Codex or any MCP client create images and videos with the models available to your ViNano account (image models such as Nano Banana and GPT Image, including GPT Image 2.6 GIF; every video model on the website, such as Veo 3.1, Seedance, Kling, Wan, MiniMax H3 and Grok Imagine), with a credit quote before every paid action.
 
 [简体中文](README.zh-CN.md) · [Setup guide on vinano.ai](https://vinano.ai/mcp-server) · [Agent instructions (SKILL.md)](SKILL.md)
 
@@ -23,15 +23,15 @@ This repository holds the public documentation, client configuration examples an
 
 | Tool | Scope | What it does | Costs credits |
 | --- | --- | --- | --- |
-| `list_models` | `models:read` | Image models you can use and their credit prices | No |
-| `list_video_models` | `models:read` | Video models with modes, durations, resolutions, aspect ratios, reference limits and prices | No |
+| `list_models` | `models:read` | Image models you can use (including the GIF model) and their credit prices | No |
+| `list_video_models` | `models:read` | Video models with modes, durations, resolutions, aspect ratios, per-kind reference limits, `reference_usage` and prices | No |
 | `get_balance` | `credits:read` | Current credits and this connection's spending policy | No |
-| `prepare_upload` | `assets:write` | Single-use, five-minute upload URL for a JPEG/PNG/WebP reference image (max 10 MiB) | No |
+| `prepare_upload` | `assets:write` | Single-use, five-minute upload URL for a reference file: JPEG/PNG/WebP image (max 10 MiB), MP4/MOV video (max 50 MiB) or MP3/WAV audio (max 15 MiB) | No |
 | `quote_image` | `images:create` | Validate an image request and return a two-minute quote | No |
 | `generate_image` | `images:create` | Submit a text-to-image quote once | Yes (quoted) |
 | `edit_image` | `images:create` | Submit an image-edit quote using your uploaded images | Yes (quoted) |
 | `quote_video` | `videos:create` | Validate a video request and return a two-minute quote with duration/resolution filled in | No |
-| `generate_video` | `videos:create` | Submit a text-to-video or image-to-video quote once | Yes (quoted) |
+| `generate_video` | `videos:create` | Submit a text-to-video, first/last-frame or reference video quote once | Yes (quoted) |
 | `get_task` | `tasks:read` | Status, result assets and the actual charged / refunded credits of your task | No |
 | `get_asset` | `tasks:read` | One result asset (images, or `video/mp4` for videos) | No |
 
@@ -39,7 +39,21 @@ Models and prices change over time, so they are never hard-coded: always read th
 
 **Image flow:** `list_models` → (`prepare_upload` for edits) → `quote_image` → `generate_image` or `edit_image` → `get_task` → `get_asset`
 
-**Video flow:** `list_video_models` → (`prepare_upload` for image-to-video) → `quote_video` → `generate_video` → poll `get_task` (videos usually take a few minutes) → `get_asset`
+**Video flow:** `list_video_models` → (`prepare_upload` for reference images, videos or audio) → `quote_video` → `generate_video` → poll `get_task` (videos usually take a few minutes) → `get_asset`
+
+## Reference files for video
+
+Each video model in `list_video_models` reports `max_reference_images`, `max_reference_videos`, `max_reference_audios` and `max_reference_assets` (up to 12 files in one task), plus `reference_usage`, which says how images are used:
+
+| `reference_usage` | Meaning |
+| --- | --- |
+| `first_frame` | The single image is the first frame |
+| `first_last_frames` | Image 1 is the first frame, optional image 2 the last frame |
+| `subject_references` | 1–3 subject/style references, not frames |
+| `references` | Every image is a subject/style reference |
+| `frames_or_references` | One or two images and nothing else are first/last frames; three or more images, or any video/audio reference, are references |
+
+Upload video or audio only for a model whose limits allow it; image tools accept only images. Upload with a correct `Content-Length` header.
 
 ## Connect
 

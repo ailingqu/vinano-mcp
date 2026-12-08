@@ -1,9 +1,9 @@
 {
     "name": "ViNano Images",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "serverInfo": {
         "name": "vinano-images",
-        "version": "0.2.0"
+        "version": "0.3.0"
     },
     "resources": [],
     "prompts": [],
@@ -37,7 +37,7 @@
     "tools": [
         {
             "name": "list_models",
-            "description": "List currently available image models and credit prices. Use list_video_models for video.",
+            "description": "List currently available image models and credit prices, including the animated GIF model (output_mime_type image/gif). Use list_video_models for video.",
             "inputSchema": {
                 "$schema": "https://json-schema.org/draft/2020-12/schema",
                 "type": "object",
@@ -69,7 +69,7 @@
         },
         {
             "name": "prepare_upload",
-            "description": "Create a single-use five-minute HTTP upload capability for a JPEG, PNG or WebP reference image, used by image edits and image-to-video. Upload binary bytes using PUT; base64 image data is never accepted in MCP tools.",
+            "description": "Create a single-use five-minute HTTP upload capability for one reference file: a JPEG, PNG or WebP image (10 MiB, image edits and video models), or an MP4/MOV video (50 MiB) or MP3/WAV audio clip (15 MiB) for video models whose list_video_models entry accepts them. PUT the binary bytes with the returned Content-Type and a Content-Length; base64 data is never accepted in MCP tools.",
             "inputSchema": {
                 "$schema": "https://json-schema.org/draft/2020-12/schema",
                 "type": "object",
@@ -79,7 +79,11 @@
                         "enum": [
                             "image/png",
                             "image/jpeg",
-                            "image/webp"
+                            "image/webp",
+                            "video/mp4",
+                            "video/quicktime",
+                            "audio/mpeg",
+                            "audio/wav"
                         ]
                     }
                 },
@@ -235,7 +239,7 @@
         },
         {
             "name": "list_video_models",
-            "description": "List currently available video models with their modes, durations, resolutions, aspect ratios, reference-image limits and credit prices.",
+            "description": "List currently available video models with their modes, durations, resolutions, aspect ratios, reference limits (images, videos, audio, total), reference_usage (first frame, first/last frames or references) and credit prices.",
             "inputSchema": {
                 "$schema": "https://json-schema.org/draft/2020-12/schema",
                 "type": "object",
@@ -251,7 +255,7 @@
         },
         {
             "name": "quote_video",
-            "description": "Validate exact video inputs and owned reference asset IDs, returning a short-lived credit quote with the model's default duration and resolution filled in. Does not generate a video or debit credits.",
+            "description": "Validate exact video inputs and owned reference asset IDs (uploaded images, and videos or audio where the model accepts them; for frame models the first image is the first frame and the second the last frame), returning a short-lived credit quote with the model's default duration and resolution filled in. Does not generate a video or debit credits.",
             "inputSchema": {
                 "$schema": "https://json-schema.org/draft/2020-12/schema",
                 "type": "object",
@@ -316,7 +320,7 @@
                                 ]
                             },
                             "asset_ids": {
-                                "maxItems": 9,
+                                "maxItems": 12,
                                 "type": "array",
                                 "items": {
                                     "type": "string",
@@ -353,7 +357,7 @@
         },
         {
             "name": "generate_video",
-            "description": "Create one text-to-video or image-to-video task from a video quote and debit the quoted credits; the mode follows whether the quote has reference asset_ids. Required idempotency key prevents duplicate submissions. Video tasks take minutes: poll get_task and never submit a replacement for an uncertain task.",
+            "description": "Create one text-to-video or reference-to-video task from a video quote and debit the quoted credits; the mode follows whether the quote has reference asset_ids (images, videos or audio). Required idempotency key prevents duplicate submissions. Video tasks take minutes: poll get_task and never submit a replacement for an uncertain task.",
             "inputSchema": {
                 "$schema": "https://json-schema.org/draft/2020-12/schema",
                 "type": "object",
@@ -384,7 +388,7 @@
         },
         {
             "name": "get_task",
-            "description": "Read an owned image or video task, its result assets (videos are video/mp4) and actual charged/refunded credits; reconcile connection budgets from confirmed accounting.",
+            "description": "Read an owned image or video task, its result assets (videos are video/mp4, the GIF model returns image/gif) and actual charged/refunded credits; reconcile connection budgets from confirmed accounting.",
             "inputSchema": {
                 "$schema": "https://json-schema.org/draft/2020-12/schema",
                 "type": "object",
